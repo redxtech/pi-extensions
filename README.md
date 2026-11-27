@@ -11,6 +11,7 @@ Pi loads each package from `~/.pi/agent/settings.json` by a local path. The pack
 | `pi-apply-patch` | Provide the `apply_patch` tool with strict Codex patch parsing |
 | `pi-auto-rename` | Name Pi sessions and their active Herdr targets |
 | `pi-double-escape` | Require a second Escape press before an active run stops |
+| [`pi-gpt-search`](packages/pi-gpt-search/README.md) | run codex search and research through CLIProxyAPI |
 | `pi-model-presets` | Select model and thinking-level presets |
 | `pi-tool-renderer` | Render tools and messages with compact terminal output |
 | `pi-usage` | Show provider usage, DeepSeek API balance, and Codex Fast mode |
@@ -40,6 +41,7 @@ The `pi-tool-renderer` tests also require Bun.
 - `pi-auto-rename` replaced an earlier integration with `@tifan/pi-rename`.
 - `pi-tool-renderer` is a modified version of the MIT-licensed renderer from [vstack](https://github.com/vanillagreencom/vstack).
 - `pi-double-escape` and `pi-model-presets` are local extensions.
+- `pi-gpt-search` is a local fork of [mateusdcc/pi-gpt-search](https://github.com/mateusdcc/pi-gpt-search/tree/v1.1.0).
 - `pi-usage` is a local fork of `@narumitw/pi-usage` from [narumiruna/pi-extensions](https://github.com/narumiruna/pi-extensions), with the upstream `@narumitw/pi-tui-kit` menu runtime vendored into `packages/pi-usage/src/menu` and the vitest suite ported to `node --test`.
 
 The first import came from commits `e9ac697`, `1397af6`, `79ef773`, `7ab90be`, and `b1e5cc1` in the previous Pi configuration repository.

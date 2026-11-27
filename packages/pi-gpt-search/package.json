@@ -1,0 +1,19 @@
+{
+  "name": "@gabedunn/pi-gpt-search",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.ts"
+  },
+  "keywords": ["pi-package", "pi-extension", "codex", "web-search"],
+  "pi": {
+    "extensions": ["./src/index.ts"]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*",
+    "typebox": "*"
+  }
+}
