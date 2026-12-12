@@ -120,6 +120,35 @@ test("disables the previous binding when both bindings are equal", () => {
   assert.match(result.issues[0]!, /must differ/)
 })
 
+function matchesPackageName(source: string, name: string): boolean {
+  const normalized = source.trim().replaceAll("\\", "/")
+  if (normalized.startsWith("npm:")) {
+    const spec = normalized.slice("npm:".length)
+    const versionIndex = spec.startsWith("@") ? spec.indexOf("@", 1) : spec.indexOf("@")
+    const pkg = versionIndex >= 0 ? spec.slice(0, versionIndex) : spec
+    return pkg === name || pkg.endsWith(`/${name}`)
+  }
+
+  const withoutPrefix = normalized.replace(/^git:/, "")
+  const refIndex = withoutPrefix.indexOf("@", withoutPrefix.startsWith("git@") ? 4 : 0)
+  const withoutRef = (refIndex >= 0 ? withoutPrefix.slice(0, refIndex) : withoutPrefix)
+    .replace(/\.git$/, "")
+    .replace(/\/+$/, "")
+  return withoutRef === name || withoutRef.endsWith(`/${name}`)
+}
+
+test("root manifest loads pi-model-presets after pi-double-escape", () => {
+  const rootManifest = JSON.parse(
+    readFileSync(join(import.meta.dirname, "..", "..", "..", "package.json"), "utf8"),
+  ) as { pi?: { extensions?: string[] } }
+  const extensions = rootManifest.pi?.extensions ?? []
+  const doubleEscapeIndex = extensions.findIndex((entry) => entry.includes("/pi-double-escape/"))
+  const presetIndex = extensions.findIndex((entry) => entry.includes("/pi-model-presets/"))
+
+  assert.ok(doubleEscapeIndex >= 0, "pi-double-escape is listed in root pi.extensions")
+  assert.ok(presetIndex > doubleEscapeIndex, "pi-model-presets loads after pi-double-escape in root pi.extensions")
+})
+
 test("loads after packages that replace or decorate the editor", () => {
   const agentDir = process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi", "agent")
   const settings = JSON.parse(readFileSync(join(agentDir, "settings.json"), "utf8")) as {
@@ -128,14 +157,20 @@ test("loads after packages that replace or decorate the editor", () => {
   const packages = settings.packages ?? []
   const packageIndex = (name: string) => packages.findIndex((entry) => {
     const source = typeof entry === "string" ? entry : entry.source
-    const normalized = source.replaceAll("\\", "/")
-    return source === `npm:${name}` || normalized.endsWith(`/${name}`)
+    return matchesPackageName(source, name)
   })
   const openTuiIndex = packageIndex("pi-open-tui")
+  const monorepoIndex = packageIndex("pi-extensions")
+
+  assert.ok(openTuiIndex >= 0, "pi-open-tui is configured")
+  if (monorepoIndex >= 0) {
+    assert.ok(monorepoIndex > openTuiIndex, "pi-extensions loads after pi-open-tui")
+    return
+  }
+
   const doubleEscapeIndex = packageIndex("pi-double-escape")
   const presetIndex = packageIndex("pi-model-presets")
 
-  assert.ok(openTuiIndex >= 0, "pi-open-tui is configured")
   assert.ok(doubleEscapeIndex > openTuiIndex, "pi-double-escape loads after pi-open-tui")
   assert.ok(presetIndex > doubleEscapeIndex, "pi-model-presets loads after pi-double-escape")
 })

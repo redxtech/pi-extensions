@@ -2,7 +2,7 @@
 
 Personal Pi extensions maintained by Gabe Dunn.
 
-Pi loads each package from `~/.pi/agent/settings.json` by a local path. The package entries remain separate because editor extensions require a specific load order.
+install the repository in `~/.pi/agent/settings.json` with `git:github.com/redxtech/pi-extensions@main`. place that entry after editor packages such as `pi-open-tui` so `pi-double-escape` and `pi-model-presets` wrap the active editor. individual packages can still be loaded by local path for development.
 
 ## Packages
 

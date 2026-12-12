@@ -2,9 +2,30 @@
   "name": "@gabedunn/pi-extensions",
   "private": true,
   "type": "module",
+  "keywords": [
+    "pi-package"
+  ],
   "workspaces": [
     "packages/*"
   ],
+  "pi": {
+    "extensions": [
+      "./packages/pi-gpt-search/src/index.ts",
+      "./packages/pi-usage/src/index.ts",
+      "./packages/pi-double-escape/index.ts",
+      "./packages/pi-apply-patch/index.ts",
+      "./packages/pi-auto-rename/index.ts",
+      "./packages/pi-tool-renderer/index.ts",
+      "./packages/pi-model-presets/index.ts"
+    ]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-agent-core": "*",
+    "@earendil-works/pi-ai": "*",
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*",
+    "typebox": "*"
+  },
   "scripts": {
     "bootstrap": "node ./scripts/link-pi-peers.mjs",
     "test": "npm run bootstrap && npm run test --workspaces --if-present",
