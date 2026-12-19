@@ -205,6 +205,7 @@ Currencies and billing targets remain separate.
 | Moonshot AI Global/China | Current API balance in USD/CNY |
 | MiniMax Global/China | Token Plan windows or pay-as-you-go API balance |
 | GitHub Copilot | AI credits, premium requests, or Free-plan chat allowance |
+| Google AI Ultra | Shared monthly allowance, reset time, and per-model usage shares |
 | OpenRouter | Per-key credit limits and spending windows |
 | DeepSeek | Exact current CNY and USD API balances |
 | Fireworks | Rated trailing 30-day spend for one selected account |
@@ -240,6 +241,7 @@ Moonshot AI publishes the available balance with its region-native currency.
 Vercel AI Gateway publishes the exact current USD credit balance.
 MiniMax publishes Token Plan window percentages or the regional pay-as-you-go available balance.
 Baseten publishes the exact trailing 30-day Model APIs net subtotal after credits.
+Google AI Ultra publishes the remaining monthly allowance percentage and reset countdown.
 xAI is always menu-only and never starts a scheduled status refresh.
 Z.AI statusline usage refreshes every five minutes while the selected model remains on Z.AI.
 
@@ -286,6 +288,7 @@ Moonshot balance requests send only the resolved Bearer credential to the matchi
 Vercel AI Gateway credit requests send only the resolved Bearer credential to `https://ai-gateway.vercel.sh/v1/credits` and refuse redirects.
 MiniMax usage requests send only the resolved API key to one deterministic endpoint on the matching official Global or China API root and refuse redirects.
 Baseten billing requests send only the resolved Bearer credential to `https://api.baseten.co/v1/billing/usage_summary` for an official Baseten model and refuse redirects.
+Google AI Ultra usage requests match an active Pi OAuth login on `https://generativelanguage.googleapis.com`, send only plain Bearer authorization (without DPoP) to `https://generativelanguage.googleapis.com/v1alpha:getUsagePerUserQuota`, refuse redirects, and reject Gemini API keys and custom origins before network access.
 Pi extensions run with the user's process privileges, so the shared event bus is not a security boundary between installed extensions.
 Install only trusted extensions because they can read user files and process memory.
 Protocol v1 interoperability is characterized for the repository's supported Pi runtime.
@@ -296,6 +299,7 @@ An absent or incompatible peer preserves standalone fallback and fail-closed mis
 - Direct reports require a meaningful usage source and verifiable Pi runtime auth. CLIProxyAPI reports require explicit management trust and account metadata instead.
 - GitHub Copilot quota, Kimi managed usage, Z.AI quota, and OpenAI Codex reset redemption rely on provider-owned endpoints that may change without notice.
 - Codex reset redemption requires a current ChatGPT OAuth credential from Pi's login or a compatible credential source; Codex API keys cannot redeem earned subscription resets.
+- Google AI Ultra usage supports only a matched Pi OAuth subscription credential; Gemini API keys are unsupported, and per-model percentages are shares of total consumed monthly usage rather than separate model caps.
 - xAI usage supports only a uniquely matched Pi OAuth subscription credential; xAI API keys and Management API credentials are unsupported.
 - Credentials resolved for custom provider base URLs are not forwarded to official usage endpoints, except for the strictly matched, read-only Codex proxy and explicitly paired OpenAI fallback flows described above; effective auth origin validation requires Pi 0.81.0 or newer.
 - Provider reports are snapshots and may themselves be delayed by the provider.
@@ -329,7 +333,7 @@ The test suite uses `node --test` with `--experimental-strip-types` and a vendor
 
 ## 🔎 Keywords
 
-Pi extension, Pi coding agent, usage, quota, DeepSeek API balance, DeepSeek balance, Fireworks API spend, Fireworks rated spend, Vercel AI Gateway credits, Vercel AI Gateway usage, Baseten Model APIs spend, Baseten usage, OpenAI Codex usage, ChatGPT subscription limits, Kimi For Coding, Kimi Coding Plan usage, Moonshot AI balance, Moonshot API balance, MiniMax Token Plan, MiniMax API balance, GitHub Copilot AI credits, GitHub Copilot premium requests, OpenRouter credits, xAI OAuth usage, Grok subscription allowance, API-key spend limits, TypeScript Pi package, npm Pi extension.
+Pi extension, Pi coding agent, usage, quota, DeepSeek API balance, DeepSeek balance, Fireworks API spend, Fireworks rated spend, Vercel AI Gateway credits, Vercel AI Gateway usage, Baseten Model APIs spend, Baseten usage, OpenAI Codex usage, ChatGPT subscription limits, Kimi For Coding, Kimi Coding Plan usage, Moonshot AI balance, Moonshot API balance, MiniMax Token Plan, MiniMax API balance, GitHub Copilot AI credits, GitHub Copilot premium requests, Google AI Ultra usage, Google AI Ultra allowance, OpenRouter credits, xAI OAuth usage, Grok subscription allowance, API-key spend limits, TypeScript Pi package, npm Pi extension.
 
 ## 📄 License
 

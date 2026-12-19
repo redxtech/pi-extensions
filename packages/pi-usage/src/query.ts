@@ -12,6 +12,7 @@ import { createCLIProxyCodexAdapter, resolveCLIProxyCodexAuth } from "./provider
 import { normalizeDeepSeekBalancePayload } from "./providers/deepseek.ts";
 import { createFireworksAdapter } from "./providers/fireworks.ts";
 import { normalizeGitHubCopilotUsagePayload } from "./providers/github-copilot.ts";
+import { normalizeGoogleAiUltraUsagePayload } from "./providers/google-ai-ultra.ts";
 import { normalizeKimiCodingUsagePayload } from "./providers/kimi-coding.ts";
 import { type MiniMaxProviderId, miniMaxUsageKind, normalizeMiniMaxUsagePayload } from "./providers/minimax.ts";
 import { normalizeMoonshotBalancePayload } from "./providers/moonshot.ts";
@@ -26,6 +27,7 @@ import type {
   CodexBackendPayload,
   DeepSeekBalancePayload,
   GitHubCopilotUsagePayload,
+  GoogleAiUltraUsagePayload,
   KimiCodingUsagePayload,
   MiniMaxUsagePayload,
   MoonshotBalancePayload,
@@ -51,6 +53,7 @@ const BASETEN_USAGE_WINDOW_DAYS = 30;
 const CODEX_USAGE_URL = OPENAI_CODEX_USAGE_FALLBACK_URL;
 const DEEPSEEK_BALANCE_URL = "https://api.deepseek.com/user/balance";
 const GITHUB_COPILOT_USAGE_URL = "https://api.github.com/copilot_internal/user";
+const GOOGLE_AI_ULTRA_USAGE_URL = "https://generativelanguage.googleapis.com/v1alpha:getUsagePerUserQuota";
 const OPENROUTER_KEY_URL = "https://openrouter.ai/api/v1/key";
 const VERCEL_AI_GATEWAY_CREDITS_URL = "https://ai-gateway.vercel.sh/v1/credits";
 const OPENCODE_GO_USAGE_URL = "https://opencode.ai/zen/go/v1/usage";
@@ -170,6 +173,29 @@ export const SUPPORTED_ADAPTERS: readonly UsageProviderAdapter[] = [
         "GitHub Copilot usage endpoint",
       );
       return normalizeGitHubCopilotUsagePayload(payload as GitHubCopilotUsagePayload, Date.now());
+    },
+  },
+  {
+    id: "google-ai-ultra",
+    displayName: "Google AI Ultra",
+    semantics: {
+      kind: "consumer-subscription",
+      label: "Shared monthly Google AI Ultra allowance",
+    },
+    async query(auth, signal, timeoutMs, guard) {
+      if (!guard) throw new Error("Google AI Ultra usage requires request-boundary revalidation.");
+      const startedAt = Date.now();
+      await guard();
+      const payload = (await fetchProviderJson(
+        GOOGLE_AI_ULTRA_USAGE_URL,
+        auth,
+        signal,
+        remainingTimeout(timeoutMs, startedAt, "fetching Google AI Ultra usage"),
+        "Google AI Ultra usage endpoint",
+        { redirect: "error" },
+      )) as GoogleAiUltraUsagePayload;
+      await guard();
+      return normalizeGoogleAiUltraUsagePayload(payload, Date.now());
     },
   },
   {
@@ -405,7 +431,7 @@ export async function resolveUsageAuth(
     if (!result.ok) throw new Error(redactUsageError(result.error));
     return authorizationFrom(result) ? result : undefined;
   };
-  const resolveSelectedAuthLast = ["deepseek", "minimax", "minimax-cn"].includes(adapter.id);
+  const resolveSelectedAuthLast = ["deepseek", "google-ai-ultra", "minimax", "minimax-cn"].includes(adapter.id);
   if (!resolveSelectedAuthLast) modelAuth = await resolveCurrentModelAuth();
   if (typeof registry.getProviderAuth !== "function") {
     throw new Error("pi-usage requires Pi 0.81.0 or newer to validate resolved provider auth.");
@@ -468,6 +494,17 @@ export async function resolveUsageAuth(
       throw new Error("GitHub Copilot OAuth credential discovery failed closed.");
     }
     return finalize(resolveGitHubCopilotUsageAuth(auth, model, salt, offered.candidates, offered.offeredCount === 0));
+  }
+  if (adapter.id === "google-ai-ultra") {
+    const offered = candidateReader
+      ? candidateReader(ctx, adapter.id)
+      : fallbackOAuthCredentialCandidates(adapter.id, credentialReader);
+    if (!offered.ok) {
+      throw new Error("Google AI Ultra OAuth credential discovery failed closed.");
+    }
+    return finalize(
+      resolveGoogleAiUltraUsageAuth(auth, model, salt, offered.candidates, offered.offeredCount === 0),
+    );
   }
   if (adapter.id === "xai") {
     const offered = candidateReader
@@ -905,6 +942,93 @@ function resolveGitHubCopilotUsageAuth(
   };
 }
 
+function resolveGoogleAiUltraUsageAuth(
+  auth: RequestAuth,
+  model: PiModel,
+  salt: Uint8Array,
+  candidates: readonly unknown[],
+  standaloneFallback: boolean,
+): ResolvedUsageAuth {
+  const resolvedAccess = bearerToken(headerValue(auth.headers, "Authorization")) ?? auth.apiKey;
+  if (!resolvedAccess) throw new Error("Google AI Ultra runtime authentication was incomplete.");
+  if (resolvedAccess.startsWith("AIza")) {
+    throw new Error("Google AI Ultra usage requires the OAuth account configured through Pi /login, not a Gemini API key.");
+  }
+  let sawOAuth = false;
+  let sawMatchingAccess = false;
+  let sawIncompleteMatch = false;
+  const matches = new Map<string, { access: string; refresh: string; dpopSecret?: string }>();
+  for (const candidate of candidates) {
+    try {
+      const credential = asObject(candidate);
+      if (credential?.type !== "oauth") continue;
+      sawOAuth = true;
+      if (credential.access !== resolvedAccess) continue;
+      sawMatchingAccess = true;
+      if (
+        typeof credential.access !== "string" ||
+        !credential.access ||
+        typeof credential.refresh !== "string" ||
+        !credential.refresh ||
+        typeof credential.expires !== "number" ||
+        !Number.isFinite(credential.expires)
+      ) {
+        sawIncompleteMatch = true;
+        continue;
+      }
+      const dpopKey = asObject(credential.dpopKey);
+      const dpopSecret = typeof dpopKey?.d === "string" && dpopKey.d ? dpopKey.d : undefined;
+      matches.set(credential.refresh, {
+        access: credential.access,
+        refresh: credential.refresh,
+        ...(dpopSecret ? { dpopSecret } : {}),
+      });
+    } catch {
+      // Malformed candidates never authorize a provider request.
+    }
+  }
+  if (sawIncompleteMatch) throw new Error("The matching Google AI Ultra OAuth credential was incomplete.");
+  if (matches.size > 1) {
+    throw new Error("Conflicting OAuth credentials match the active Google AI Ultra runtime account.");
+  }
+  const match = matches.values().next().value;
+  if (!match) {
+    if (!sawOAuth) {
+      throw new Error(
+        standaloneFallback
+          ? "Google AI Ultra usage requires the OAuth account configured through Pi /login."
+          : "Google AI Ultra usage requires an OAuth account configured through Pi /login or a compatible credential source.",
+      );
+    }
+    if (sawMatchingAccess) throw new Error("The matching Google AI Ultra OAuth credential was incomplete.");
+    throw new Error(
+      standaloneFallback
+        ? "The active Google AI Ultra runtime account does not match Pi's stored OAuth account."
+        : "The active Google AI Ultra runtime account does not match any available OAuth account.",
+    );
+  }
+  const authorization = `Bearer ${match.access}`;
+  const headers = {
+    Accept: "application/json",
+    Authorization: authorization,
+  };
+  return {
+    apiKey: match.access,
+    headers,
+    fingerprint: fingerprintResolvedAuth({ headers }, salt),
+    secrets: [
+      match.access,
+      match.refresh,
+      match.dpopSecret,
+      resolvedAccess,
+      auth.apiKey,
+      headerValue(auth.headers, "Authorization"),
+      authorization,
+    ].filter((value): value is string => Boolean(value)),
+    model,
+  };
+}
+
 function authorizationFrom(auth: RequestAuth): string | undefined {
   return headerValue(auth.headers, "Authorization") ?? (auth.apiKey ? `Bearer ${auth.apiKey}` : undefined);
 }
@@ -1039,6 +1163,7 @@ function hasOfficialUrlOrigin(value: string, providerId: string): boolean {
     if (providerId === "openai-codex") return url.origin === "https://chatgpt.com";
     if (providerId === "deepseek") return url.origin === "https://api.deepseek.com";
     if (providerId === "fireworks") return url.origin === "https://api.fireworks.ai";
+    if (providerId === "google-ai-ultra") return url.origin === "https://generativelanguage.googleapis.com";
     if (providerId === "openrouter") return url.origin === "https://openrouter.ai";
     if (providerId === "vercel-ai-gateway") return url.origin === "https://ai-gateway.vercel.sh";
     if (providerId === "opencode-go") return url.origin === "https://opencode.ai";

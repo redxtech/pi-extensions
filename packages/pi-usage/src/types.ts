@@ -235,3 +235,9 @@ export type CodexBackendPayload = {
   credits?: unknown;
   rate_limit_reset_credits?: unknown;
 };
+
+export type GoogleAiUltraUsagePayload = {
+  remainingPercentage?: unknown;
+  resetTime?: unknown;
+  modelUsages?: unknown;
+};

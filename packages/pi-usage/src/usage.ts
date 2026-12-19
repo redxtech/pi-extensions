@@ -217,7 +217,7 @@ export default function usageExtension(pi: ExtensionAPI, dependencies: UsageExte
     if (shouldSchedule && sessionActive) scheduleStatusRefresh(ctx, model);
     if (
       sessionActive &&
-      showCodexResetCountdown &&
+      (showCodexResetCountdown || outcome.state.report.providerId === "google-ai-ultra") &&
       outcome.state.report.buckets.some(
         (bucket) => bucket.resetsAt !== undefined && Number.isFinite(bucket.resetsAt) && bucket.resetsAt * 1_000 > now,
       )
@@ -301,6 +301,7 @@ export default function usageExtension(pi: ExtensionAPI, dependencies: UsageExte
       [
         "baseten",
         "deepseek",
+        "google-ai-ultra",
         "minimax",
         "minimax-cn",
         "moonshotai",

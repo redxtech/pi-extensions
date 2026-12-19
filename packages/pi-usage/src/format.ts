@@ -37,6 +37,7 @@ export function formatUsageReport(
   else if (report.providerId === "fireworks") formatFireworksReport(lines, report);
   else if (report.providerId === "vercel-ai-gateway") formatVercelAIGatewayReport(lines, report);
   else if (report.providerId === "github-copilot") formatGitHubCopilotReport(lines, report);
+  else if (report.providerId === "google-ai-ultra") formatGoogleAiUltraReport(lines, report);
   else if (report.providerId === "openrouter") formatOpenRouterReport(lines, report);
   else if (report.providerId === "opencode-go") formatOpenCodeZenReport(lines, report);
   else if (report.providerId === "kimi-coding") formatKimiCodingReport(lines, report);
@@ -75,6 +76,7 @@ export function formatUsageStatusline(
   if (report.providerId === "fireworks") return formatFireworksStatusline(report);
   if (report.providerId === "vercel-ai-gateway") return formatVercelAIGatewayStatusline(report);
   if (report.providerId === "github-copilot") return formatGitHubCopilotStatusline(report);
+  if (report.providerId === "google-ai-ultra") return formatGoogleAiUltraStatusline(report, now);
   if (report.providerId === "openrouter") {
     const limit = report.buckets.find((bucket) => bucket.id === "key-limit");
     if (limit?.remaining !== undefined) return `openrouter ${formatUsd(limit.remaining)} left`;
@@ -237,6 +239,46 @@ function formatGitHubCopilotStatusline(report: UsageReport): string {
   const overage = report.metrics.find((metric) => metric.id === "overage-used");
   const overageSuffix = typeof overage?.value === "number" && overage.value > 0 ? ` +${overage.value} over` : "";
   return `copilot ${kind === "premium" ? "" : `${kind} `}${quota.remaining}/${quota.limit} ${percentRemaining(quota)}%${overageSuffix}`;
+}
+
+function formatGoogleAiUltraReport(lines: string[], report: UsageReport): void {
+  const monthly = report.buckets.find((bucket) => bucket.id === "monthly");
+  if (monthly && monthly.remaining !== undefined) {
+    const reset = monthly.resetsAt ? ` (resets ${formatReset(monthly.resetsAt)})` : "";
+    lines.push(`${`${monthly.label}:`.padEnd(VALUE_COLUMN)}${formatPrecisePercentBar(monthly.remaining)}${reset}`);
+  }
+  const shares = report.metrics.filter((metric) => metric.id.startsWith("model-share:"));
+  if (shares.length === 0) return;
+  lines.push("", "Usage share so far:");
+  for (const metric of shares) {
+    const value =
+      typeof metric.value === "number" ? formatPrecisePercent(metric.value) : String(metric.value);
+    lines.push(`${`${metric.label}:`.padEnd(VALUE_COLUMN)}${value}`);
+  }
+}
+
+function formatGoogleAiUltraStatusline(report: UsageReport, now: number): string | undefined {
+  const monthly = report.buckets.find((bucket) => bucket.id === "monthly");
+  if (monthly?.remaining === undefined) return undefined;
+  const percent = formatPrecisePercent(monthly.remaining);
+  const reset = formatResetCountdown(monthly.resetsAt, now);
+  return `google ultra ${percent} ${reset ? `↻ ${reset}` : "mo"}`;
+}
+
+function formatPrecisePercentBar(remainingValue: number): string {
+  const remaining = clampPercent(remainingValue);
+  const filled = Math.round((remaining / 100) * BAR_SEGMENTS);
+  return `[${"█".repeat(filled)}${"░".repeat(BAR_SEGMENTS - filled)}] ${formatPrecisePercent(remaining)} left`;
+}
+
+function formatPrecisePercent(value: number): string {
+  const clamped = clampPercent(value);
+  if (clamped === 0) return "0%";
+  if (clamped === 100) return "100%";
+  if (clamped < 0.05) return "<0.1%";
+  if (clamped >= 99.95) return "99.9%";
+  const rounded = Math.round(clamped * 10) / 10;
+  return Number.isInteger(rounded) ? `${rounded}%` : `${rounded.toFixed(1)}%`;
 }
 
 function findGitHubCopilotQuota(report: UsageReport): UsageBucket | undefined {

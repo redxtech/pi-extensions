@@ -41,6 +41,7 @@ export {
   normalizeFireworksBillingSummaryPayload,
 } from "./providers/fireworks.ts";
 export { normalizeGitHubCopilotUsagePayload } from "./providers/github-copilot.ts";
+export { normalizeGoogleAiUltraUsagePayload } from "./providers/google-ai-ultra.ts";
 export { normalizeKimiCodingUsagePayload } from "./providers/kimi-coding.ts";
 export type { MiniMaxProviderId, MiniMaxUsageKind } from "./providers/minimax.ts";
 export {
@@ -82,6 +83,7 @@ export type {
   DeepSeekBalancePayload,
   FireworksAccountsPayload,
   FireworksBillingSummaryPayload,
+  GoogleAiUltraUsagePayload,
   KimiCodingUsagePayload,
   MiniMaxUsagePayload,
   MoonshotBalancePayload,

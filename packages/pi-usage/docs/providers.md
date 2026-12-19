@@ -11,6 +11,7 @@ The README contains the capability overview and shared security requirements.
 - [Moonshot AI](#moonshot-ai-api-balance)
 - [MiniMax](#minimax-token-plan-and-api-balance)
 - [GitHub Copilot](#github-copilot)
+- [Google AI Ultra](#google-ai-ultra)
 - [OpenRouter](#openrouter)
 - [DeepSeek](#deepseek-api-balance)
 - [Fireworks](#fireworks-api-spend)
@@ -203,6 +204,24 @@ Duplicate equivalent candidates are harmless, while conflicting matches fail clo
 API-key credentials, account mismatches, GitHub Enterprise accounts, and proxy/custom provider origins fail closed.
 The detailed report follows the endpoint's `token_based_billing` marker so AI credits are not mislabeled as legacy premium requests.
 It reports overage without treating a negative included balance as malformed.
+
+### Google AI Ultra
+
+- Provider ID: `google-ai-ultra`
+- Semantics: shared monthly Google AI Ultra coding-agent allowance across all plan models
+- Source: `GET https://generativelanguage.googleapis.com/v1alpha:getUsagePerUserQuota` using Pi's matched OAuth Bearer token without a DPoP header
+- Displayed data: remaining monthly allowance percentage, optional reset time, and per-model usage shares when usage is above zero
+- Statusline examples: `google ultra 94.9% ↻ 12d4h` or `google ultra 100% mo`
+
+The adapter accepts only the official `https://generativelanguage.googleapis.com` origin and a freshly resolved Bearer token that matches a complete Pi OAuth credential from Pi's `/login` store or a compatible `oauth:credential-source:v1` peer.
+Gemini API keys (`AIza...`), mismatched or incomplete OAuth records, conflicting OAuth credentials, and custom or proxy origins fail closed before network access.
+Requests send `Accept: application/json` and plain `Authorization: Bearer ...` without DPoP, refuse redirects, revalidate runtime auth across request boundaries, and redact access tokens, refresh tokens, and DPoP private keys from errors.
+
+An omitted `remainingPercentage` (such as an empty `{}` body) fails as unavailable rather than fabricating 0% or 100% usage.
+`modelUsages` entries represent each model's share of total allowance consumed so far, not independent per-model limits, so they appear under **Usage share so far** in `/usage` only when remaining allowance is below 100%.
+Percentages preserve one decimal place when non-integer and format edge slivers as `<0.1%` or `99.9%` so an active allowance does not round into `0%` or `100%`.
+
+Contract evidence: Pi's `google-ai-ultra` provider and OAuth flow in `@earendil-works/pi-ai` 1.10.0 (`https://generativelanguage.googleapis.com/v1beta`, `generative-language.peruserquota` scope, plain Bearer inference auth), along with partner reference implementations in [`can1357/oh-my-pi`](https://github.com/can1357/oh-my-pi/blob/main/packages/ai/src/usage/google-ai-ultra.ts), [`NousResearch/hermes-official-plugins`](https://github.com/NousResearch/hermes-official-plugins/blob/main/google/usage.py), and [`vercel-labs/fx`](https://github.com/vercel-labs/fx/blob/main/src/usage/google.zig).
 
 ### OpenRouter
 
